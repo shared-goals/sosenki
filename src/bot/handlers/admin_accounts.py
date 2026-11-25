@@ -13,6 +13,8 @@ from src.models.transaction import Transaction
 from src.services import AsyncSessionLocal
 from src.services.audit_service import AuditService
 from src.services.auth_service import verify_bot_admin_authorization
+from src.services.balance_service import BalanceCalculationService
+from src.services.locale_service import format_currency
 from src.services.localizer import t
 
 logger = logging.getLogger(__name__)
@@ -178,7 +180,12 @@ async def _dispatch_accounts_action(
             return States.END
 
         lines = [t("msg_accounts_list_title"), ""]
-        lines.extend([f"• {account.id}: {account.name}" for account in accounts])
+        balance_service = BalanceCalculationService(session)
+        for account in accounts:
+            # ORGANIZATION accounts never use INVOICES display mode, so the raw
+            # balance is the display value — no inversion branch here.
+            calc = await balance_service.calculate_account_balance_with_display(account.id)
+            lines.append(f"• {account.id}: {account.name} ({format_currency(calc.balance)})")
         await cq.edit_message_text("\n".join(lines))
         return States.END
 

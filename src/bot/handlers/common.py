@@ -41,6 +41,8 @@ async def handle_start_command(update: Update, context: ContextTypes.DEFAULT_TYP
             if is_llm_enabled():
                 commands.append("/ask")
 
+            # Role flags are not mutually exclusive — build the union so a user
+            # who is both owner and staff sees both /debts and /meter.
             if user.is_administrator:
                 commands.extend(
                     [
@@ -52,8 +54,13 @@ async def handle_start_command(update: Update, context: ContextTypes.DEFAULT_TYP
                         "/debts",
                     ]
                 )
-            elif user.is_staff:
-                commands.append("/meter")
+            else:
+                # /debts is authorized for admin, owner and staff alike, so it is
+                # advertised to owners and staff too.
+                if user.is_staff:
+                    commands.append("/meter")
+                if user.is_owner or user.is_staff:
+                    commands.append("/debts")
 
         commands_text = "\n".join(f"• {command}" for command in commands)
         welcome_message = t("msg_start_welcome") if user and user.is_active else t("msg_welcome")

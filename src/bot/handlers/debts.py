@@ -15,7 +15,7 @@ from telegram.ext import ContextTypes
 from src.models.account import Account, AccountType
 from src.services import AsyncSessionLocal
 from src.services.auth_service import (
-    authorize_account_access_for_roles,
+    authorize_role_access,
     get_authenticated_user,
 )
 from src.services.balance_service import BalanceCalculationService
@@ -42,12 +42,11 @@ async def handle_debts_command(update: Update, context: ContextTypes.DEFAULT_TYP
         telegram_id = update.message.from_user.id
 
         async with AsyncSessionLocal() as session:
-            # Same authorization as the mini-app accounts view.
             authenticated_user = await get_authenticated_user(session, telegram_id)
-            await authorize_account_access_for_roles(
+            # Role-only gate: admin, owner or staff (no account lookup).
+            await authorize_role_access(
                 session,
                 authenticated_user,
-                1,
                 ["is_administrator", "is_owner", "is_staff"],
             )
 

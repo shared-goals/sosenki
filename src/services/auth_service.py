@@ -440,6 +440,53 @@ async def authorize_account_access_for_roles(
     return account
 
 
+async def authorize_role_access(
+    session: AsyncSession,
+    authenticated_user: User,
+    allowed_roles: list[str],
+) -> User:
+    """Authorize access based on role flags only (no account lookup).
+
+    Mirrors the role semantics of authorize_account_access_for_roles without
+    requiring a dummy account_id: callers that only need a role gate do not
+    depend on some account row still existing.
+
+    Authorization rules:
+    1. User holds one of allowed_roles -> allowed
+    2. Else, if user has representative_id and the represented user holds one
+       of allowed_roles -> allowed (representation fallback)
+    3. Else -> 401
+
+    Args:
+        session: Database session (only used for the representation lookup)
+        authenticated_user: The authenticated user making the request
+        allowed_roles: List of role flags that grant access
+            (e.g., ['is_owner', 'is_administrator', 'is_staff'])
+
+    Returns:
+        The authenticated user if authorized
+
+    Raises:
+        HTTPException 401: User does not have any of the required roles
+    """
+    has_role = _has_any_role(authenticated_user, allowed_roles)
+
+    # If user doesn't have role directly, check if they represent someone who does
+    if not has_role and authenticated_user.representative_id:
+        stmt = select(User).where(User.id == authenticated_user.representative_id)
+        result = await session.execute(stmt)
+        represented_user = result.scalar_one_or_none()
+
+        if represented_user:
+            has_role = _has_any_role(represented_user, allowed_roles)
+
+    if not has_role:
+        logger.warning(f"User {authenticated_user.id} lacks required role for access")
+        raise HTTPException(status_code=401, detail="NOT_AUTHORIZED")
+
+    return authenticated_user
+
+
 __all__ = [
     "AuthorizedUser",
     "verify_telegram_auth",
@@ -448,6 +495,7 @@ __all__ = [
     "authorize_user_context_access",
     "authorize_account_access",
     "authorize_account_access_for_roles",
+    "authorize_role_access",
     "verify_bot_admin_authorization",
     "verify_bot_admin_or_staff_authorization",
 ]

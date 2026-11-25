@@ -11,6 +11,7 @@ from src.services.auth_service import (
     AuthorizedUser,
     authorize_account_access,
     authorize_account_access_for_roles,
+    authorize_role_access,
     authorize_user_context_access,
     get_authenticated_user,
     resolve_target_user,
@@ -292,3 +293,103 @@ async def test_authorize_account_access_for_roles_representative(async_session):
         async_session, representative, 1, ["is_owner"]
     )
     assert result == account
+
+
+# Tests for authorize_role_access (role-only, no account lookup)
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_admin(async_session, admin_user):
+    """Admin role is in allowed_roles -> returns the authenticated user, no lookup."""
+    result = await authorize_role_access(
+        async_session, admin_user, ["is_administrator", "is_owner", "is_staff"]
+    )
+    assert result is admin_user
+    # Role-only: must not touch the database at all.
+    async_session.execute.assert_not_awaited()
+    async_session.get.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_owner(async_session, owner_user):
+    result = await authorize_role_access(async_session, owner_user, ["is_owner"])
+    assert result is owner_user
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_staff(async_session):
+    staff = DummyUser(id=4, telegram_id=444, is_active=True, is_staff=True)
+    result = await authorize_role_access(async_session, staff, ["is_staff"])
+    assert result is staff
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_no_role_raises_401(async_session, active_user):
+    with pytest.raises(HTTPException) as exc:
+        await authorize_role_access(
+            async_session, active_user, ["is_administrator", "is_owner", "is_staff"]
+        )
+    assert exc.value.status_code == 401
+    assert exc.value.detail == "NOT_AUTHORIZED"
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_failure_logs_warning(async_session, active_user, caplog):
+    """Failure must log a warning consistent with existing functions."""
+    with caplog.at_level("WARNING", logger="src.services.auth_service"):
+        with pytest.raises(HTTPException):
+            await authorize_role_access(async_session, active_user, ["is_owner"])
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert warnings, "expected a WARNING log on authorization failure"
+    assert str(active_user.id) in warnings[-1].getMessage()
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_representative_fallback(async_session):
+    """A representative is allowed when the user they represent holds an allowed role."""
+    representative = DummyUser(id=17, telegram_id=1717, representative_id=1)
+    owner = DummyUser(id=1, telegram_id=111, is_owner=True)
+
+    result_mock = MagicMock()
+    result_mock.scalar_one_or_none.return_value = owner
+    async_session.execute = AsyncMock(return_value=result_mock)
+
+    result = await authorize_role_access(async_session, representative, ["is_owner"])
+    assert result is representative
+    async_session.execute.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_representative_without_role_raises_401(async_session):
+    """Represented user lacking the role -> still 401."""
+    representative = DummyUser(id=18, telegram_id=1818, representative_id=2)
+    plain = DummyUser(id=2, telegram_id=222)
+
+    result_mock = MagicMock()
+    result_mock.scalar_one_or_none.return_value = plain
+    async_session.execute = AsyncMock(return_value=result_mock)
+
+    with pytest.raises(HTTPException) as exc:
+        await authorize_role_access(async_session, representative, ["is_owner"])
+    assert exc.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_authorize_role_access_representative_not_found_raises_401(async_session):
+    """Dangling representative_id -> 401."""
+    representative = DummyUser(id=19, telegram_id=1919, representative_id=99)
+
+    result_mock = MagicMock()
+    result_mock.scalar_one_or_none.return_value = None
+    async_session.execute = AsyncMock(return_value=result_mock)
+
+    with pytest.raises(HTTPException) as exc:
+        await authorize_role_access(async_session, representative, ["is_owner"])
+    assert exc.value.status_code == 401
+
+
+def test_authorize_role_access_exported():
+    """New function must be part of the module's public API."""
+    from src.services import auth_service
+
+    assert "authorize_role_access" in auth_service.__all__

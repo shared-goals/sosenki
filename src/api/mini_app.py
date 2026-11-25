@@ -22,7 +22,7 @@ from src.services.audit_service import AuditService
 from src.services.auth_service import (
     _extract_init_data,  # type: ignore[reportPrivateUsage]
     authorize_account_access,
-    authorize_account_access_for_roles,
+    authorize_role_access,
     authorize_user_context_access,
     get_authenticated_user,
     verify_telegram_auth,
@@ -1439,9 +1439,9 @@ async def get_accounts(
         # Get authenticated user (checks is_active)
         authenticated_user = await get_authenticated_user(session, telegram_id)
 
-        # Authorize role-based access (admin, owner, or staff)
-        await authorize_account_access_for_roles(
-            session, authenticated_user, 1, ["is_administrator", "is_owner", "is_staff"]
+        # Authorize role-based access (admin, owner, or staff) — no account lookup.
+        await authorize_role_access(
+            session, authenticated_user, ["is_administrator", "is_owner", "is_staff"]
         )
 
         # Get all accounts for balance display

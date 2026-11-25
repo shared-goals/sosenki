@@ -338,7 +338,7 @@ async def test_get_accounts_lists_all_accounts(async_session):
             new=AsyncMock(return_value=SimpleNamespace()),
         ),
         patch(
-            "src.api.mini_app.authorize_account_access_for_roles",
+            "src.api.mini_app.authorize_role_access",
             new=AsyncMock(),
         ),
         patch(
