@@ -144,13 +144,14 @@ async def test_main_webhook_mode_when_webhook_url_set():
     """Test main() uses webhook mode when WEBHOOK_URL is set."""
     from src.main import main
 
-    with patch("src.main.asyncio.run", side_effect=_close_coroutine) as mock_run:
-        with patch("sys.argv", ["prog", "--port", "9000"]):
-            with patch.dict(os.environ, {"WEBHOOK_URL": "https://example.com/webhook"}):
-                main()
-                mock_run.assert_called_once()
-                coro = mock_run.call_args[0][0]
-                assert coro.__name__ == "run_webhook_mode"
+    with patch("src.main.setup_server_logging"):
+        with patch("src.main.asyncio.run", side_effect=_close_coroutine) as mock_run:
+            with patch("sys.argv", ["prog", "--port", "9000"]):
+                with patch.dict(os.environ, {"WEBHOOK_URL": "https://example.com/webhook"}):
+                    main()
+                    mock_run.assert_called_once()
+                    coro = mock_run.call_args[0][0]
+                    assert coro.__name__ == "run_webhook_mode"
 
 
 @pytest.mark.asyncio
@@ -158,13 +159,14 @@ async def test_main_polling_mode_when_no_webhook_url():
     """Test main() uses polling mode when WEBHOOK_URL is not set."""
     from src.main import main
 
-    with patch("src.main.asyncio.run", side_effect=_close_coroutine) as mock_run:
-        with patch("sys.argv", ["prog", "--port", "9000"]):
-            with patch.dict(os.environ, {"WEBHOOK_URL": ""}):
-                main()
-                mock_run.assert_called_once()
-                coro = mock_run.call_args[0][0]
-                assert coro.__name__ == "run_polling_mode"
+    with patch("src.main.setup_server_logging"):
+        with patch("src.main.asyncio.run", side_effect=_close_coroutine) as mock_run:
+            with patch("sys.argv", ["prog", "--port", "9000"]):
+                with patch.dict(os.environ, {"WEBHOOK_URL": ""}):
+                    main()
+                    mock_run.assert_called_once()
+                    coro = mock_run.call_args[0][0]
+                    assert coro.__name__ == "run_polling_mode"
 
 
 @pytest.mark.asyncio
@@ -172,10 +174,11 @@ async def test_main_default_arguments():
     """Test main() uses correct defaults."""
     from src.main import main
 
-    with patch("src.main.asyncio.run", side_effect=_close_coroutine) as mock_run:
-        with patch("sys.argv", ["prog"]):
-            main()
-            mock_run.assert_called_once()
+    with patch("src.main.setup_server_logging"):
+        with patch("src.main.asyncio.run", side_effect=_close_coroutine) as mock_run:
+            with patch("sys.argv", ["prog"]):
+                main()
+                mock_run.assert_called_once()
 
 
 @pytest.mark.asyncio

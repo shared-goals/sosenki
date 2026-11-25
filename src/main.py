@@ -48,11 +48,12 @@ def _validate_environment() -> None:
     logger.info("✓ MINI_APP_URL configured: %s", mini_app_url)
 
 
-# Load environment variables FIRST (so LOG_LEVEL is available)
+# Load environment variables FIRST (so LOG_LEVEL and MINI_APP_URL are available)
 _load_environment()
 
-# Configure logging with LOG_LEVEL from environment
-setup_server_logging()
+# NOTE: no logging setup at import time — importing src.main (tests, tooling)
+# must not open logs/server.log, which is owned by the live service user.
+# File logging is configured in main(), the runtime entry point.
 logger = logging.getLogger(__name__)
 
 # Validate required environment variables
@@ -181,6 +182,10 @@ async def run_polling_mode(host: str = "0.0.0.0", port: int = 8000):
 def main():
     """Main entry point."""
     import argparse
+
+    # Configure logging with LOG_LEVEL from environment (runtime only —
+    # importing this module must not touch the service log file).
+    setup_server_logging()
 
     # Get port from environment (required)
     port_env = os.getenv("PORT")
