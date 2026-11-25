@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.api.bot_context import get_bot_app  # type: ignore[misc]
 from src.models.account import Account, AccountType
@@ -560,8 +561,6 @@ async def get_properties(
         )
 
         # Fetch properties for target user
-        from src.models.property import Property
-
         stmt = (
             select(Property)
             .where(
@@ -1188,7 +1187,6 @@ async def get_bills(
         500: Server error
     """
     from src.models.bill import Bill
-    from src.models.property import Property
     from src.models.service_period import ServicePeriod
 
     start_time = time.time()
@@ -1445,8 +1443,6 @@ async def get_accounts(
         )
 
         # Get all accounts for balance display
-        from sqlalchemy.orm import selectinload
-
         from src.services.balance_service import BalanceCalculationService
 
         stmt = select(Account).options(selectinload(Account.user))  # type: ignore[arg-type]
@@ -1460,7 +1456,9 @@ async def get_accounts(
             # Calculate balance using service with display info
             result = await balance_service.calculate_account_balance_with_display(account.id)
 
-            # Handle account_type as either Enum or string
+            # Account type may arrive as an AccountType member or as a plain
+            # string (test fixtures build SimpleNamespace accounts with str
+            # types), so keep the str fallback here.
             account_type_str = (
                 account.account_type.value
                 if hasattr(account.account_type, "value")

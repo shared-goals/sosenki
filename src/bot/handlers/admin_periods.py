@@ -14,6 +14,7 @@ from telegram import (
 )
 from telegram.ext import ContextTypes
 
+from src.bot.handlers.context_utils import clear_user_data_keys
 from src.bot.handlers.error_utils import handle_conversation_error
 from src.services import AsyncSessionLocal, ServicePeriodService
 from src.services.auth_service import verify_bot_admin_authorization
@@ -49,8 +50,7 @@ _PERIODS_KEYS = [
 
 def _clear_periods_context(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Clear all periods-related context data."""
-    for key in _PERIODS_KEYS:
-        context.user_data.pop(key, None)
+    clear_user_data_keys(context, _PERIODS_KEYS)
 
 
 def _validate_date(text: str) -> tuple[date | None, bool]:

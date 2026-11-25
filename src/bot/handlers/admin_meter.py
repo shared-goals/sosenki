@@ -16,6 +16,7 @@ from telegram import (
 from telegram.error import BadRequest
 from telegram.ext import ContextTypes
 
+from src.bot.handlers.context_utils import clear_user_data_keys
 from src.bot.handlers.error_utils import handle_conversation_error
 from src.models import ElectricityReading
 from src.services import AsyncSessionLocal
@@ -66,8 +67,7 @@ def _build_property_button_text(
 
 def _clear_meter_context(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Clear all meter-related context data."""
-    for key in _METER_KEYS:
-        context.user_data.pop(key, None)
+    clear_user_data_keys(context, _METER_KEYS)
 
 
 def _build_suggested_date_keyboard(suggested_date: date) -> ReplyKeyboardMarkup | None:

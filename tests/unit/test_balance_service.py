@@ -211,51 +211,6 @@ async def test_user_balance_equals_negative_payments_when_no_bills(
 
 
 @pytest.mark.asyncio
-async def test_multiple_user_balances(
-    session: AsyncSession,
-    sample_user: User,
-    sample_account: Account,
-    another_user: User,
-):
-    """Test calculating balances for multiple users."""
-    # Create a destination account
-    community_fund = Account(
-        name="Community Fund",
-        account_type=AccountType.ORGANIZATION,
-    )
-    session.add(community_fund)
-    await session.commit()
-
-    # User 1: 100 payments, 30 bills = -70 balance (credit: payments > bills)
-    trans1 = Transaction(
-        from_account_id=sample_account.id,
-        to_account_id=community_fund.id,
-        amount=100.0,
-        transaction_date=date(2024, 1, 1),
-    )
-    session.add(trans1)
-    await session.commit()
-
-    bill1 = Bill(
-        account_id=sample_account.id,
-        service_period_id=1,
-        bill_amount=30.0,
-        bill_type=BillType.ELECTRICITY,
-    )
-    session.add(bill1)
-    await session.commit()
-
-    # User 2: 0 transactions, 0 bills = 0 balance
-
-    service = BalanceCalculationService(session)
-    balances = await service.calculate_multiple_user_balances([sample_user.id, another_user.id])
-
-    # Balance = 0 (incoming) - 100 (outgoing) + 30 (bills) = -70 (credit)
-    assert balances[sample_user.id] == -70.0
-    assert balances[another_user.id] == 0.0
-
-
-@pytest.mark.asyncio
 async def test_user_balance_credit_and_debt_states(
     session: AsyncSession, sample_user: User, sample_account: Account
 ):

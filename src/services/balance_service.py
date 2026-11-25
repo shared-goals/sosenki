@@ -10,7 +10,7 @@ making it testable and reusable across endpoints.
 """
 
 import logging
-from typing import Dict, NamedTuple
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -71,20 +71,6 @@ class BalanceCalculationService:
             return 0.0
 
         return await self.calculate_account_balance(account.id)
-
-    async def calculate_multiple_user_balances(self, user_ids: list[int]) -> Dict[int, float]:
-        """Calculate balances for multiple users efficiently.
-
-        Args:
-            user_ids: List of user IDs
-
-        Returns:
-            Dict mapping user_id to balance (float)
-        """
-        balances = {}
-        for user_id in user_ids:
-            balances[user_id] = await self.calculate_user_balance(user_id)
-        return balances
 
     async def calculate_account_balance(self, account_id: int) -> float:
         """Calculate balance for an account.
@@ -147,7 +133,8 @@ class BalanceCalculationService:
         # Unified formula: Incoming - Outgoing + Bills
         balance = float(incoming_total - outgoing_total + bills_total)
 
-        # Determine account type (handle both enum and string)
+        # Account type may arrive as an AccountType member or as a plain string
+        # (fixture/seed rows assign the raw value), so keep the str fallback.
         account_type = (
             account.account_type.value
             if hasattr(account.account_type, "value")
@@ -214,9 +201,7 @@ class BalanceCalculationService:
                 bill_id=bill.id,
                 amount=float(bill.bill_amount),
                 bill_date=bill.created_at.isoformat() if bill.created_at else None,
-                bill_type=bill.bill_type.value
-                if hasattr(bill.bill_type, "value")
-                else str(bill.bill_type),
+                bill_type=bill.bill_type.value,
                 period_name=None,  # Would need eager loading for period name
             )
             for bill in bills

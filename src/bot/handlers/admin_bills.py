@@ -14,6 +14,7 @@ from telegram import (
 )
 from telegram.ext import ContextTypes
 
+from src.bot.handlers.context_utils import clear_user_data_keys
 from src.bot.handlers.error_utils import handle_conversation_error
 from src.models.service_period import ServicePeriod
 from src.models.user import User
@@ -81,8 +82,7 @@ _ELECTRICITY_KEYS = [
 
 def _clear_electricity_context(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Clear all electricity-related context data."""
-    for key in _ELECTRICITY_KEYS:
-        context.user_data.pop(key, None)
+    clear_user_data_keys(context, _ELECTRICITY_KEYS)
 
 
 _BUDGET_KEYS = [
@@ -101,8 +101,7 @@ _BUDGET_KEYS = [
 
 def _clear_budget_context(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Clear all budget-related context data."""
-    for key in _BUDGET_KEYS:
-        context.user_data.pop(key, None)
+    clear_user_data_keys(context, _BUDGET_KEYS)
 
 
 def _validate_positive_decimal(text: str, allow_zero: bool = False) -> tuple[Decimal | None, bool]:
@@ -168,8 +167,7 @@ async def handle_bills_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE
     _clear_electricity_context(context)
     _clear_budget_context(context)
     # Clear shared bills context
-    for key in _SHARED_BILLS_KEYS:
-        context.user_data.pop(key, None)
+    clear_user_data_keys(context, _SHARED_BILLS_KEYS)
     return States.END
 
 

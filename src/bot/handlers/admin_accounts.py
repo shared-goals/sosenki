@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select
 from telegram import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
+from src.bot.handlers.context_utils import clear_user_data_keys
 from src.models.account import Account, AccountType
 from src.models.bill import Bill
 from src.models.transaction import Transaction
@@ -42,10 +43,7 @@ _ACCOUNTS_KEYS = [
 
 def _clear_accounts_context(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Clear all accounts-related context data."""
-    if context.user_data is None:
-        return
-    for key in _ACCOUNTS_KEYS:
-        context.user_data.pop(key, None)
+    clear_user_data_keys(context, _ACCOUNTS_KEYS)
 
 
 def _build_accounts_keyboard(accounts: list[Account], action: str) -> InlineKeyboardMarkup:

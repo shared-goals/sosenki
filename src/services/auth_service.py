@@ -393,53 +393,6 @@ async def authorize_account_access(
     raise HTTPException(status_code=401, detail="NOT_AUTHORIZED")
 
 
-async def authorize_account_access_for_roles(
-    session: AsyncSession,
-    authenticated_user: User,
-    account_id: int,
-    allowed_roles: list[str],
-) -> Account:
-    """Authorize account data access with role restrictions.
-
-    Verifies account exists and user has one of the allowed roles.
-    If user is admin, authorization is automatic (admin always allowed).
-
-    Args:
-        session: Database session
-        authenticated_user: The authenticated user making the request
-        account_id: Account to access
-        allowed_roles: List of role flags that grant access (e.g., ['is_owner', 'is_administrator', 'is_staff'])
-
-    Returns:
-        Account object if authorized
-
-    Raises:
-        HTTPException 400: Invalid account_id
-        HTTPException 401: User does not have required role or not authorized to access account
-        HTTPException 404: Account not found
-    """
-    account = await _get_account_or_404(session, account_id)
-
-    # Check role authorization (admin always allowed)
-    has_role = _has_any_role(authenticated_user, allowed_roles)
-
-    # If user doesn't have role directly, check if they represent someone who does
-    if not has_role and authenticated_user.representative_id:
-        # Fetch the user being represented
-        stmt = select(User).where(User.id == authenticated_user.representative_id)
-        result = await session.execute(stmt)
-        represented_user = result.scalar_one_or_none()
-
-        if represented_user:
-            has_role = _has_any_role(represented_user, allowed_roles)
-
-    if not has_role:
-        logger.warning(f"User {authenticated_user.id} lacks required role for account access")
-        raise HTTPException(status_code=401, detail="NOT_AUTHORIZED")
-
-    return account
-
-
 async def authorize_role_access(
     session: AsyncSession,
     authenticated_user: User,
@@ -447,9 +400,8 @@ async def authorize_role_access(
 ) -> User:
     """Authorize access based on role flags only (no account lookup).
 
-    Mirrors the role semantics of authorize_account_access_for_roles without
-    requiring a dummy account_id: callers that only need a role gate do not
-    depend on some account row still existing.
+    Pure role gate: no account is consulted, so callers that only need a role
+    gate do not depend on some account row still existing.
 
     Authorization rules:
     1. User holds one of allowed_roles -> allowed
@@ -494,7 +446,6 @@ __all__ = [
     "resolve_target_user",
     "authorize_user_context_access",
     "authorize_account_access",
-    "authorize_account_access_for_roles",
     "authorize_role_access",
     "verify_bot_admin_authorization",
     "verify_bot_admin_or_staff_authorization",
