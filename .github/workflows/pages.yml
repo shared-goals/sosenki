@@ -22,11 +22,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Build and upload here, deploy in a separate job: deploy-pages' artifact
+  # lookup must not race the upload it follows (actions/deploy-pages#451),
+  # and a failed deploy job can be re-run alone without re-uploading.
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -47,6 +46,13 @@ jobs:
           # Upload Jekyll build output
           path: _site
 
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
